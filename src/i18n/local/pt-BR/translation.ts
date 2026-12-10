@@ -32,6 +32,8 @@ const ptBR: Record<string, string> = {
   "nav.section.operations": "Operações",
   "nav.section.system": "Sistema",
   "nav.dashboard": "Painel",
+  "nav.medicalPortal": "Portal Médico",
+  "nav.receptionCentral": "Central da Recepção",
   "nav.patients": "Pacientes",
   "nav.workQueue": "Fila de Trabalho",
   "nav.reports": "Laudos",
@@ -63,6 +65,7 @@ const ptBR: Record<string, string> = {
   "header.menuOpen": "Abrir menu",
   "header.role.physician": "Médico",
   "header.role.clinic": "Clínica",
+  "header.role.reception": "Recepção",
 
   "lang.label": "Idioma",
   "lang.switch": "Alterar idioma",

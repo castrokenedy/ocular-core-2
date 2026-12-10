@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/hooks/useTheme";
@@ -7,6 +7,8 @@ import LanguageSwitcher from "@/components/feature/LanguageSwitcher";
 import OrganizationSwitcher from "@/components/feature/OrganizationSwitcher";
 import DemoBadge from "@/components/feature/DemoBadge";
 import { DEMO_MODE } from "@/config/demo";
+import { useDemoSession } from "@/config/demoSession";
+import { getAllSyntheticPatients, resetDemoWorkspace } from "@/mocks/synthetic/clinicalWorkspaceStore";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -37,10 +39,13 @@ export default function Header({ onMenuClick }: HeaderProps) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
   const { dark, toggle } = useTheme();
   const { user, profile, signOut } = useAuth();
+  const demo = useDemoSession();
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -51,7 +56,12 @@ export default function Header({ onMenuClick }: HeaderProps) {
     .slice(0, 2)
     .join("")
     .toUpperCase();
-  const roleLabel = profile?.role === "clinica" ? t("header.role.clinic") : t("header.role.physician");
+  const roleLabel =
+    profile?.role === "recepcao"
+      ? t("header.role.reception")
+      : profile?.role === "clinica"
+        ? t("header.role.clinic")
+        : t("header.role.physician");
 
   const handleLogout = async () => {
     setUserOpen(false);
@@ -64,15 +74,53 @@ export default function Header({ onMenuClick }: HeaderProps) {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
       if (userRef.current && !userRef.current.contains(e.target as Node)) setUserOpen(false);
     }
+    function handleKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, []);
 
-  const quickResults = [
-    { label: "Michael Thompson", typeKey: "nav.patients", to: "/patients" },
-    { label: "Sarah Williams", typeKey: "nav.patients", to: "/patients" },
-    { label: "Macular OCT", typeKey: "nav.exams", to: "/exams" },
-  ];
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!DEMO_MODE) {
+      return [
+        { label: "Michael Thompson", sub: "00293821", to: "/patients/SYN-000001", icon: "ri-user-heart-line" },
+        { label: "Sarah Williams", sub: "00310457", to: "/patients/SYN-000002", icon: "ri-user-heart-line" },
+        { label: "Macular OCT", sub: t("nav.exams"), to: "/exams", icon: "ri-scan-2-line" },
+      ];
+    }
+    const patients = getAllSyntheticPatients();
+    if (!q) {
+      return [
+        { label: "Michael Thompson", sub: "MRN 00293821 · Ficha Clínica", to: "/patients/SYN-000001", icon: "ri-user-heart-line" },
+        { label: "Sarah Williams", sub: "MRN 00310457 · Ficha Clínica", to: "/patients/SYN-000002", icon: "ri-user-heart-line" },
+        { label: "Portal Médico (Agenda & Fila)", sub: "Atendimento", to: "/medico", icon: "ri-stethoscope-line" },
+        { label: "Central da Recepção", sub: "Agendamento & Check-in", to: "/recepcao", icon: "ri-calendar-schedule-line" },
+      ];
+    }
+    return patients
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.medical_record_number ?? "").toLowerCase().includes(q) ||
+          p.id.toLowerCase().includes(q)
+      )
+      .slice(0, 6)
+      .map((p) => ({
+        label: p.name,
+        sub: `MRN ${p.medical_record_number ?? p.id}`,
+        to: `/patients/${p.id}`,
+        icon: "ri-user-heart-line",
+      }));
+  }, [searchQuery, t]);
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-background-200 bg-background-50/90 px-4 backdrop-blur md:px-6">
@@ -88,40 +136,90 @@ export default function Header({ onMenuClick }: HeaderProps) {
 
       {/* Global search */}
       <div className="relative max-w-md flex-1">
-        <div className="flex items-center gap-2 rounded-md border border-background-200 bg-background-100/60 px-3 py-2">
+        <div className="flex items-center gap-2 rounded-md border border-background-200 bg-background-100/60 px-3 py-2 focus-within:border-primary-400">
           <i className="ri-search-line text-sm text-foreground-400" aria-hidden="true" />
           <input
+            ref={searchInputRef}
             type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t("header.searchPlaceholder")}
             onFocus={() => setSearchOpen(true)}
-            onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+            onBlur={() => setTimeout(() => setSearchOpen(false), 180)}
             className="w-full bg-transparent text-sm text-foreground-900 placeholder:text-foreground-400 focus:outline-none"
           />
           <kbd className="hidden rounded border border-background-300 bg-background-50 px-1.5 py-0.5 text-[10px] font-medium text-foreground-400 md:inline">
-            ⌘K
+            Ctrl+K
           </kbd>
         </div>
         {searchOpen && (
-          <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-background-200 bg-background-50 shadow-sm">
+          <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-background-200 bg-background-50 shadow-lg">
             <p className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-foreground-400">
-              {t("header.quickResults")}
+              {searchQuery.trim() ? "Pacientes encontrados" : t("header.quickResults")}
             </p>
-            {quickResults.map((r) => (
-              <Link
-                key={r.label}
-                to={r.to}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground-700 hover:bg-background-100"
-              >
-                <i className="ri-search-line text-sm text-foreground-400" aria-hidden="true" />
-                {r.label}
-                <span className="ml-auto text-xs text-foreground-400">{t(r.typeKey)}</span>
-              </Link>
-            ))}
+            {searchResults.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-foreground-500">Nenhum paciente encontrado.</p>
+            ) : (
+              searchResults.map((r) => (
+                <Link
+                  key={`${r.to}-${r.label}`}
+                  to={r.to}
+                  onMouseDown={() => {
+                    setSearchQuery("");
+                    setSearchOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-foreground-700 hover:bg-background-100"
+                >
+                  <i className={`${r.icon} text-sm text-primary-600`} aria-hidden="true" />
+                  <span className="truncate font-medium">{r.label}</span>
+                  <span className="ml-auto shrink-0 text-xs text-foreground-400">{r.sub}</span>
+                </Link>
+              ))
+            )}
           </div>
         )}
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        {DEMO_MODE && (
+          <div
+            className="hidden items-center rounded-md border border-background-200 bg-background-100 p-0.5 xl:inline-flex"
+            role="group"
+            aria-label="Perfil de homologação"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                demo.setRole("medico");
+                navigate("/medico");
+              }}
+              className={`rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                demo.role === "medico"
+                  ? "bg-background-50 text-primary-700 shadow-sm"
+                  : "text-foreground-500 hover:text-foreground-800"
+              }`}
+            >
+              <i className="ri-stethoscope-line mr-1" />
+              Médico
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                demo.setRole("recepcao");
+                navigate("/recepcao");
+              }}
+              className={`rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                demo.role === "recepcao"
+                  ? "bg-background-50 text-primary-700 shadow-sm"
+                  : "text-foreground-500 hover:text-foreground-800"
+              }`}
+            >
+              <i className="ri-calendar-schedule-line mr-1" />
+              Recepção
+            </button>
+          </div>
+        )}
+
         {DEMO_MODE && <DemoBadge />}
 
         {/* Active organization (multi-tenant indicator) */}
@@ -202,29 +300,73 @@ export default function Header({ onMenuClick }: HeaderProps) {
             <i className="ri-arrow-down-s-line text-sm text-foreground-400" aria-hidden="true" />
           </button>
           {userOpen && (
-            <div className="absolute right-0 top-full z-30 mt-1 w-56 overflow-hidden rounded-md border border-background-200 bg-background-50 shadow-sm">
+            <div className="absolute right-0 top-full z-30 mt-1 w-64 overflow-hidden rounded-md border border-background-200 bg-background-50 shadow-lg">
+              {DEMO_MODE && (
+                <div className="border-b border-background-200 px-4 py-2.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-foreground-400">
+                    Perfil ativo (sintético)
+                  </p>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        demo.setRole("medico");
+                        setUserOpen(false);
+                        navigate("/medico");
+                      }}
+                      className={`rounded px-2 py-1.5 text-xs font-semibold ${
+                        demo.role === "medico" ? "bg-primary-500 text-white" : "bg-background-100 text-foreground-700"
+                      }`}
+                    >
+                      Médico
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        demo.setRole("recepcao");
+                        setUserOpen(false);
+                        navigate("/recepcao");
+                      }}
+                      className={`rounded px-2 py-1.5 text-xs font-semibold ${
+                        demo.role === "recepcao" ? "bg-primary-500 text-white" : "bg-background-100 text-foreground-700"
+                      }`}
+                    >
+                      Recepção
+                    </button>
+                  </div>
+                </div>
+              )}
               <Link
                 to="/settings"
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground-700 hover:bg-background-100"
-              >
-                <i className="ri-user-line text-base text-foreground-400" aria-hidden="true" />
-                {t("header.profile")}
-              </Link>
-              <Link
-                to="/settings"
+                onClick={() => setUserOpen(false)}
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground-700 hover:bg-background-100"
               >
                 <i className="ri-settings-3-line text-base text-foreground-400" aria-hidden="true" />
                 {t("header.settings")}
               </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground-700 hover:bg-background-100"
-              >
-                <i className="ri-logout-box-r-line text-base text-foreground-400" aria-hidden="true" />
-                {t("header.logout")}
-              </button>
+              {DEMO_MODE && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetDemoWorkspace();
+                    setUserOpen(false);
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-amber-700 hover:bg-amber-50"
+                >
+                  <i className="ri-restart-line text-base" aria-hidden="true" />
+                  Restaurar dados sintéticos
+                </button>
+              )}
+              {!DEMO_MODE && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground-700 hover:bg-background-100"
+                >
+                  <i className="ri-logout-box-r-line text-base text-foreground-400" aria-hidden="true" />
+                  {t("header.logout")}
+                </button>
+              )}
             </div>
           )}
         </div>

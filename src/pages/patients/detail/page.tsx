@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { useParams, Link, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams, Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Card from "@/components/base/Card";
 import EmptyState from "@/components/base/EmptyState";
@@ -17,12 +17,20 @@ import ImagesTab from "./components/ImagesTab";
 import StudiesTab from "./components/StudiesTab";
 import UnifiedExamsImagesWorkspace from "./components/unified/UnifiedExamsImagesWorkspace";
 import ClinicalTimeline from "./components/timeline/ClinicalTimeline";
+import OphthalmicEhrTab from "./components/ehr/OphthalmicEhrTab";
+import ClinicalDocumentsTab from "./components/documents/ClinicalDocumentsTab";
 import { useLongitudinalComparison } from "./components/compare/useLongitudinalComparison";
 import NewExamModal from "./components/NewExamModal";
 import UploadImagesModal from "./components/UploadImagesModal";
+import { isoDia } from "@/lib/agendaEngine";
+import {
+  finishConsultation,
+  startConsultation,
+  useClinicalWorkspaceStore,
+} from "@/mocks/synthetic/clinicalWorkspaceStore";
 import type { ClinicalSelectionItem } from "@/types/clinicalSelection";
 
-type Tab = "overview" | "examsImages" | "timeline" | "exams" | "images" | "studies";
+type Tab = "overview" | "ehr" | "examsImages" | "timeline" | "documents" | "exams" | "images" | "studies";
 
 interface PatientLocationState {
   tab?: Tab;
@@ -36,7 +44,10 @@ export default function PatientWorkspace() {
   const { profile } = useAuth();
   const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const navState = (location.state ?? null) as PatientLocationState | null;
+  const store = useClinicalWorkspaceStore();
 
   const patientState = usePatient(id);
   const examsState = usePatientExams(id);
@@ -44,7 +55,37 @@ export default function PatientWorkspace() {
   const timelineState = usePatientTimeline(id);
   const reportsState = useReports({ patientId: id, pageSize: 100 });
 
-  const [tab, setTab] = useState<Tab>(navState?.tab ?? "overview");
+  const initialTabFromQuery = searchParams.get("tab") as Tab | null;
+  const [tab, setTab] = useState<Tab>(
+    initialTabFromQuery && ["overview", "ehr", "examsImages", "timeline", "documents", "exams", "images", "studies"].includes(initialTabFromQuery)
+      ? initialTabFromQuery
+      : navState?.tab ?? "overview"
+  );
+
+  useEffect(() => {
+    const qTab = searchParams.get("tab") as Tab | null;
+    if (qTab && ["overview", "ehr", "examsImages", "timeline", "documents", "exams", "images", "studies"].includes(qTab)) {
+      setTab(qTab);
+    }
+  }, [searchParams]);
+
+  const hoje = isoDia(new Date());
+  const agParamId = searchParams.get("ag");
+  const activeAppointment = useMemo(() => {
+    if (!id) return null;
+    if (agParamId) {
+      const found = store.agendamentos.find((a) => a.id === agParamId && a.pacienteId === id);
+      if (found) return found;
+    }
+    return (
+      store.agendamentos.find(
+        (a) =>
+          a.pacienteId === id &&
+          a.data === hoje &&
+          (a.status === "em_atendimento" || a.status === "aguardando")
+      ) ?? null
+    );
+  }, [store.agendamentos, id, agParamId, hoje]);
   const [focusExamId, setFocusExamId] = useState<string | null>(navState?.focusExamId ?? null);
   // Store COMPARTILHADA entre o Clinical Media Browser e a Linha do Tempo.
   const comparison = useLongitudinalComparison();
@@ -71,11 +112,13 @@ export default function PatientWorkspace() {
     reportsState.reload();
   };
 
-  // Navegação principal: Visão Geral + Exames e Imagens (experiência unificada).
-  const primaryTabs: { key: Tab; labelKey: string; icon: string }[] = [
-    { key: "overview", labelKey: "patient.tabs.overview", icon: "ri-layout-4-line" },
-    { key: "examsImages", labelKey: "patient.tabs.examsImages", icon: "ri-scan-2-line" },
-    { key: "timeline", labelKey: "patient.tabs.timeline", icon: "ri-time-line" },
+  // Navegação principal: Visão Geral + Prontuário Oftalmológico + Exames/Imagens + Linha do Tempo + Documentos.
+  const primaryTabs: { key: Tab; label: string; icon: string }[] = [
+    { key: "overview", label: t("patient.tabs.overview"), icon: "ri-layout-4-line" },
+    { key: "ehr", label: "Prontuário", icon: "ri-file-edit-line" },
+    { key: "examsImages", label: t("patient.tabs.examsImages"), icon: "ri-scan-2-line" },
+    { key: "timeline", label: t("patient.tabs.timeline"), icon: "ri-time-line" },
+    { key: "documents", label: "Documentos & Receitas", icon: "ri-file-text-line" },
   ];
   // Abas legadas mantidas acessíveis (sem regressão) via menu "Mais".
   const legacyTabs: { key: Tab; labelKey: string; icon: string }[] = [
@@ -146,6 +189,62 @@ export default function PatientWorkspace() {
 
       <PatientHeader patient={patient} onNewExam={() => setShowNewExam(true)} onRefresh={refreshAll} />
 
+      {activeAppointment && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent-300 bg-accent-50 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+              {activeAppointment.status === "em_atendimento" ? "Consulta em andamento" : "Paciente aguardando"}
+            </span>
+            <span className="font-semibold text-foreground-900">
+              {activeAppointment.hora} · {activeAppointment.procedimento}
+            </span>
+            <span className="text-foreground-500">
+              ({activeAppointment.salaNome} · {activeAppointment.convenio})
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {activeAppointment.status !== "em_atendimento" && activeAppointment.status !== "atendido" && (
+              <button
+                type="button"
+                onClick={() => {
+                  startConsultation(activeAppointment.id);
+                  setTab("ehr");
+                }}
+                className="rounded-md bg-primary-500 px-3 py-1.5 font-semibold text-white hover:bg-primary-600"
+              >
+                Iniciar Consulta no Prontuário
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setTab("ehr")}
+              className="rounded-md border border-background-200 bg-background-50 px-3 py-1.5 font-semibold text-foreground-700 hover:bg-background-100"
+            >
+              Prontuário
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("documents")}
+              className="rounded-md border border-background-200 bg-background-50 px-3 py-1.5 font-semibold text-foreground-700 hover:bg-background-100"
+            >
+              Receitas / Docs
+            </button>
+            {activeAppointment.status === "em_atendimento" && (
+              <button
+                type="button"
+                onClick={() => {
+                  finishConsultation(activeAppointment.id);
+                  navigate("/medico");
+                }}
+                className="rounded-md bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+              >
+                <i className="ri-check-double-line mr-1" /> Concluir & Próximo Paciente
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="mb-4 flex items-center gap-1 overflow-x-auto border-b border-background-200">
         {primaryTabs.map((tb) => (
           <button
@@ -158,7 +257,7 @@ export default function PatientWorkspace() {
             }`}
           >
             <i className={`${tb.icon} text-base`} aria-hidden="true" />
-            {t(tb.labelKey)}
+            {tb.label}
           </button>
         ))}
 
@@ -229,8 +328,19 @@ export default function PatientWorkspace() {
           eventsError={timelineState.error}
           examsCount={examsState.data?.length ?? 0}
           exams={examsState.data ?? []}
+          onOpenEhr={() => setTab("ehr")}
+          onOpenDocuments={() => setTab("documents")}
+          onOpenExamsImages={() => setTab("examsImages")}
         />
       )}
+      {tab === "ehr" && (
+        <OphthalmicEhrTab
+          patientId={patient.id}
+          patientName={patient.name}
+          onOpenDocuments={() => setTab("documents")}
+        />
+      )}
+      {tab === "documents" && <ClinicalDocumentsTab patient={patient} />}
       {tab === "examsImages" && (
         <UnifiedExamsImagesWorkspace
           patientId={patient.id}

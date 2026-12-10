@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import AuthShell from "@/pages/auth/components/AuthShell";
 import { supabase } from "@/lib/supabase";
 import { ensureProfile, translateAuthError } from "@/lib/auth";
+import { DEMO_MODE } from "@/config/demo";
+import { setDemoRole } from "@/config/demoSession";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -65,6 +67,38 @@ export default function LoginPage() {
         </p>
       }
     >
+      {DEMO_MODE && (
+        <div className="mb-5 rounded-lg border border-primary-200 bg-primary-50/70 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary-700">
+            Ambiente de Homologação (Dados Sintéticos)
+          </p>
+          <p className="mt-1 text-xs text-foreground-600">
+            Acesse diretamente com perfil simulado sem autenticação externa:
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDemoRole("medico");
+                navigate("/medico");
+              }}
+              className="flex items-center justify-center gap-1.5 rounded-md bg-primary-500 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-600"
+            >
+              <i className="ri-stethoscope-line" /> Portal Médico
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDemoRole("recepcao");
+                navigate("/recepcao");
+              }}
+              className="flex items-center justify-center gap-1.5 rounded-md border border-primary-300 bg-background-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100"
+            >
+              <i className="ri-calendar-schedule-line" /> Recepção
+            </button>
+          </div>
+        </div>
+      )}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground-800">

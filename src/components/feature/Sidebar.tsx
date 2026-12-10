@@ -21,6 +21,8 @@ const sections: NavSection[] = [
   {
     titleKey: "nav.section.clinical",
     items: [
+      { labelKey: "nav.medicalPortal", icon: "ri-stethoscope-line", path: "/medico" },
+      { labelKey: "nav.receptionCentral", icon: "ri-calendar-schedule-line", path: "/recepcao" },
       { labelKey: "nav.dashboard", icon: "ri-dashboard-3-line", path: "/dashboard" },
       { labelKey: "nav.patients", icon: "ri-user-heart-line", path: "/patients" },
       { labelKey: "nav.exams", icon: "ri-scan-2-line", path: "/exams" },

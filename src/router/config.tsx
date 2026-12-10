@@ -3,6 +3,8 @@ import NotFound from "@/pages/NotFound";
 import AppLayout from "@/components/feature/AppLayout";
 import PatientPortalLayout from "@/components/feature/PatientPortalLayout";
 import Dashboard from "@/pages/dashboard/page";
+import MedicalPortalPage from "@/pages/medico/page";
+import ReceptionCentralPage from "@/pages/recepcao/page";
 import Patients from "@/pages/patients/page";
 import PatientWorkspace from "@/pages/patients/detail/page";
 import Exams from "@/pages/exams/page";
@@ -51,6 +53,8 @@ const routes: RouteObject[] = [
   {
     element: <AppLayout />,
     children: [
+      { path: "/medico", element: <MedicalPortalPage /> },
+      { path: "/recepcao", element: <ReceptionCentralPage /> },
       { path: "/dashboard", element: <Dashboard /> },
       { path: "/patients", element: <Patients /> },
       { path: "/patients/:id", element: <PatientWorkspace /> },

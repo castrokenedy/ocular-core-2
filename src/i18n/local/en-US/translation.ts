@@ -32,6 +32,8 @@ const enUS: Record<string, string> = {
   "nav.section.operations": "Operations",
   "nav.section.system": "System",
   "nav.dashboard": "Dashboard",
+  "nav.medicalPortal": "Medical Portal",
+  "nav.receptionCentral": "Reception Central",
   "nav.patients": "Patients",
   "nav.workQueue": "Work Queue",
   "nav.reports": "Reports",
@@ -63,6 +65,7 @@ const enUS: Record<string, string> = {
   "header.menuOpen": "Open menu",
   "header.role.physician": "Physician",
   "header.role.clinic": "Clinic",
+  "header.role.reception": "Reception",
 
   "lang.label": "Language",
   "lang.switch": "Switch language",

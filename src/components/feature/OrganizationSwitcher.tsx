@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { supabase } from "@/lib/supabase";
 import { getCurrentOrgId } from "@/lib/org";
+import { DEMO_MODE } from "@/config/demo";
 
 interface OrgInfo {
   id: string;
@@ -16,10 +17,13 @@ interface OrgInfo {
  */
 export default function OrganizationSwitcher() {
   const { t } = useTranslation();
-  const [orgs, setOrgs] = useState<OrgInfo[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [orgs, setOrgs] = useState<OrgInfo[]>(
+    DEMO_MODE ? [{ id: "demo-org", name: "Instituto Ocular · Matriz" }] : []
+  );
+  const [activeId, setActiveId] = useState<string | null>(DEMO_MODE ? "demo-org" : null);
 
   useEffect(() => {
+    if (DEMO_MODE) return;
     let mounted = true;
     (async () => {
       try {
