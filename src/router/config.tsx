@@ -4,6 +4,7 @@ import AppLayout from "@/components/feature/AppLayout";
 import PatientPortalLayout from "@/components/feature/PatientPortalLayout";
 import Dashboard from "@/pages/dashboard/page";
 import MedicalPortalPage from "@/pages/medico/page";
+import ProntuariosErpPage from "@/pages/medico/prontuarios/page";
 import ReceptionCentralPage from "@/pages/recepcao/page";
 import Patients from "@/pages/patients/page";
 import PatientWorkspace from "@/pages/patients/detail/page";
@@ -54,6 +55,7 @@ const routes: RouteObject[] = [
     element: <AppLayout />,
     children: [
       { path: "/medico", element: <MedicalPortalPage /> },
+      { path: "/medico/prontuarios", element: <ProntuariosErpPage /> },
       { path: "/recepcao", element: <ReceptionCentralPage /> },
       { path: "/dashboard", element: <Dashboard /> },
       { path: "/patients", element: <Patients /> },
