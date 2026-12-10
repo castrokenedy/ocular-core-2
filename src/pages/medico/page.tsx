@@ -22,6 +22,7 @@ import {
   useClinicalWorkspaceStore,
 } from "@/mocks/synthetic/clinicalWorkspaceStore";
 import AgendaCalendarGrid, { type AgendaViewMode } from "./components/AgendaCalendarGrid";
+import { prontuarioErpHabilitado } from "./prontuarios/erp";
 
 function elapsedMinutes(iso: string | null | undefined, nowMs: number): number {
   if (!iso) return 0;
@@ -146,6 +147,11 @@ export default function MedicalPortalPage() {
         subtitle={`${activePhysician} · ${demo.physicianCrm} · ${rotuloPeriodo(periodDays, viewMode === "mes" ? "mes" : undefined)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {prontuarioErpHabilitado && (
+              <Link to="/medico/prontuarios" className="rounded-md bg-primary-600 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700">
+                Prontuários do ERP
+              </Link>
+            )}
             <select
               aria-label="Médico em atendimento"
               value={activePhysician}
